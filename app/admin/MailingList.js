@@ -2,16 +2,17 @@
 
 import { useEffect, useState } from 'react'
 import Link from 'next/link'
-import { RefreshCw } from 'lucide-react'
 import { getNewsletterOverview } from '@/app/lib/newsletterActions'
 import { articlePlace } from '@/app/lib/articles'
+import { RefreshButton, Section } from './ui'
 
+// [label, needs your attention]
 const STATUS_LABELS = {
-    pending: ['Needs approval', 'bg-amber-50 text-amber-700'],
-    approved: ['Approved, waiting', 'bg-blue-50 text-blue-700'],
-    sending: ['Sending', 'bg-blue-50 text-blue-700'],
-    sent: ['Sent', 'bg-green-50 text-green-700'],
-    skipped: ['Skipped', 'bg-slate-100 text-slate-600'],
+    pending: ['Needs your approval', true],
+    approved: ['Approved, waiting to send'],
+    sending: ['Sending'],
+    sent: ['Sent'],
+    skipped: ['Not emailed'],
 }
 
 const date = value => new Date(value).toLocaleDateString('en-US', { timeZone: 'America/New_York', month: 'short', day: 'numeric', year: 'numeric' })
@@ -31,65 +32,69 @@ export default function MailingList() {
         return () => { cancelled = true }
     }, [reload])
 
-    function load() {
-        setLoading(true)
-        setReload(n => n + 1)
-    }
+    if (!data) return <p className="note">Loading the mailing list…</p>
+    if (data.error) return <p role="alert" className="p-4 border-2 border-ink rounded-[4px] bg-paper-sunk">{data.error}</p>
 
-    if (!data) return <p className="text-slate-500">Loading…</p>
-    if (data.error) return <p className="p-4 rounded-lg bg-red-50 text-red-600 font-bold">{data.error}</p>
+    const waiting = data.sends.filter(s => s.status === 'pending').length
 
     return (
-        <div className="grid gap-6">
-            <div className="flex items-center justify-between bg-white p-6 rounded-xl shadow-sm border border-slate-200">
-                <div>
-                    <div className="text-3xl font-bold">{data.subscribers}</div>
-                    <div className="text-slate-500">subscriber{data.subscribers === 1 ? '' : 's'}</div>
+        <div className={`grid gap-8 max-w-4xl transition-opacity ${loading ? 'opacity-60' : ''}`} aria-busy={loading}>
+            <div className="flex flex-wrap items-stretch gap-3">
+                <div className="today-panel !gap-1 !p-4 min-w-[11rem]">
+                    <div className="font-display text-[2.5rem] leading-none tabular-nums">{data.subscribers.toLocaleString('en-US')}</div>
+                    <div className="font-semibold text-ui">{data.subscribers === 1 ? 'subscriber' : 'subscribers'}</div>
                 </div>
-                <button onClick={load} disabled={loading} className="text-slate-500 hover:text-blue-600 flex items-center gap-1 text-sm">
-                    <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} /> Refresh
-                </button>
+                {waiting > 0 && (
+                    <div className="index-card p-4 grid gap-1 min-w-[11rem]">
+                        <div className="font-display text-[2.5rem] leading-none tabular-nums">{waiting}</div>
+                        <div className="text-ui text-ink-soft">{waiting === 1 ? 'email needs' : 'emails need'} your approval</div>
+                    </div>
+                )}
+                <div className="ml-auto self-center">
+                    <RefreshButton loading={loading} onClick={() => { setLoading(true); setReload(n => n + 1) }} />
+                </div>
             </div>
 
-            <section className="bg-white p-6 rounded-xl shadow-sm border border-slate-200">
-                <h2 className="font-bold mb-3">Article emails</h2>
+            <Section title="Article emails">
                 {data.sends.length === 0
-                    ? <p className="text-slate-500 text-sm">None yet. When a new article is added you’ll get a preview email to approve.</p>
+                    ? <p className="note">None yet. When a new article is added, you&apos;ll get a preview email to approve.</p>
                     : (
-                        <ul className="divide-y divide-slate-100">
+                        <ol>
                             {data.sends.map(s => {
-                                const [label, color] = STATUS_LABELS[s.status] ?? [s.status, 'bg-slate-100 text-slate-600']
+                                const [label, attention] = STATUS_LABELS[s.status] ?? [s.status]
                                 return (
-                                    <li key={s.id} className="py-3 flex flex-wrap items-center gap-x-3 gap-y-1">
-                                        <span className={`text-xs font-bold px-2 py-1 rounded ${color}`}>{label}</span>
-                                        <Link href={`/admin/newsletter/${s.id}`} className="font-medium underline flex-1 min-w-[12rem]">
+                                    <li key={s.id} className="log-row !grid-cols-[minmax(0,1fr)] md:!grid-cols-[13rem_minmax(0,1fr)_auto] items-baseline">
+                                        <span><span className={`tag ${attention ? 'tag-mark' : ''}`}>{label}</span></span>
+                                        <Link href={`/admin/newsletter/${s.id}`} className="font-semibold">
                                             {s.article ? `${s.article.title} (${articlePlace(s.article)})` : 'Deleted article'}
                                         </Link>
-                                        <span className="text-xs text-slate-500">
-                                            {s.status === 'sent' ? `${date(s.sent_at)} · ${s.recipient_count} sent` : date(s.created_at)}
+                                        <span className="meta whitespace-nowrap">
+                                            {s.status === 'sent' ? `${date(s.sent_at)} · to ${s.recipient_count}` : date(s.created_at)}
                                         </span>
                                     </li>
                                 )
                             })}
-                        </ul>
+                        </ol>
                     )}
-            </section>
+            </Section>
 
-            <section className="bg-white p-6 rounded-xl shadow-sm border border-slate-200">
-                <h2 className="font-bold mb-3">Recent sign-ups</h2>
+            <Section title="Recent sign-ups">
                 {data.recent.length === 0
-                    ? <p className="text-slate-500 text-sm">No one has signed up yet.</p>
+                    ? <p className="note">No one has signed up yet.</p>
                     : (
-                        <ul className="divide-y divide-slate-100 text-sm">
+                        <ol>
                             {data.recent.map(s => (
-                                <li key={s.id} className="py-2 flex flex-wrap gap-x-3">
-                                    <span className={`flex-1 min-w-[12rem] break-all ${s.status === 'unsubscribed' ? 'line-through text-slate-400' : ''}`}>{s.email}</span>
-                                    <span className="text-slate-500">{s.source || '—'} · {date(s.created_at)}</span>
+                                <li key={s.id} className="log-row !grid-cols-[minmax(0,1fr)] sm:!grid-cols-[minmax(0,1fr)_auto] items-baseline">
+                                    <span className={`break-all ${s.status === 'unsubscribed' ? 'line-through text-ink-faint' : ''}`}>
+                                        {s.email}
+                                        {s.status === 'unsubscribed' && <span className="sr-only"> (unsubscribed)</span>}
+                                    </span>
+                                    <span className="meta whitespace-nowrap">{s.source ? `${s.source} · ` : ''}{date(s.created_at)}</span>
                                 </li>
                             ))}
-                        </ul>
+                        </ol>
                     )}
-            </section>
+            </Section>
         </div>
     )
 }

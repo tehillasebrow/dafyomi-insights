@@ -1,13 +1,35 @@
 'use client'
 
 import { startTransition, useActionState, useEffect, useRef, useState } from 'react'
-import Link from 'next/link'
-import { Save, Image as ImageIcon, Calendar, LogOut, BookOpen } from 'lucide-react'
+import { LogOut } from 'lucide-react'
 import { createArticle, createStory, createDailyDiscussion, logout } from './actions'
-import VisitorLog from './VisitorLog'
+import Visitors from './Visitors'
+import ActivityLog from './ActivityLog'
 import MailingList from './MailingList'
+import { Field, Message } from './ui'
 
-const today = () => new Date().toISOString().split('T')[0]
+const today = () => new Date().toLocaleDateString('en-CA', { timeZone: 'America/New_York' })
+
+// The tabs, in two groups: things to look at, and things to add
+const GROUPS = [
+    {
+        label: 'See',
+        tabs: [
+            { id: 'visitors', label: 'Visitors', title: 'Who visited' },
+            { id: 'activity', label: 'Activity log', title: 'Activity log' },
+            { id: 'mailing', label: 'Mailing list', title: 'Mailing list' },
+        ],
+    },
+    {
+        label: 'Add',
+        tabs: [
+            { id: 'article', label: 'Article', title: 'Publish an article' },
+            { id: 'story', label: 'Story', title: 'Add a Gemara story' },
+            { id: 'daily', label: "Today's daf", title: "Set today's daf" },
+        ],
+    },
+]
+const TABS = GROUPS.flatMap(g => g.tabs)
 
 // Submit via onSubmit rather than <form action> so React doesn't auto-reset
 // the form (and lose a long article) when the action returns an error.
@@ -17,117 +39,137 @@ const submitWith = (action) => (e) => {
     startTransition(() => action(formData))
 }
 
-function Message({ state }) {
-    const text = state?.error || state?.success
-    if (!text) return null
+function ArticleForm() {
+    const [state, action, pending] = useActionState(createArticle, {})
+    const [standalone, setStandalone] = useState(false) // "Beyond the Daf": an article that isn't on a daf
+    const form = useRef(null)
+    useEffect(() => { if (state?.success) form.current?.reset() }, [state])
+
     return (
-        <div className={`p-4 mb-6 rounded-lg text-center font-bold ${state.error ? 'bg-red-50 text-red-600' : 'bg-green-50 text-green-600'}`}>
-            {text}
-            {state.path && <> <Link href={state.path} className="underline">View it</Link></>}
+        <div className="grid gap-5 max-w-3xl">
+            <Message state={state} />
+            <form ref={form} onSubmit={submitWith(action)} onReset={() => setStandalone(false)} className="index-card p-5 md:p-7 grid gap-5">
+                <label className="flex items-start gap-3 text-ui cursor-pointer">
+                    <input type="checkbox" name="standalone" checked={standalone} onChange={e => setStandalone(e.target.checked)} className="w-5 h-5 mt-0.5 accent-[var(--ink)]" />
+                    <span><b>Beyond the Daf</b>: not on a daf (a tribute, interview or other writing)</span>
+                </label>
+                {!standalone && (
+                    <div className="grid gap-4 sm:grid-cols-[minmax(0,2fr)_minmax(0,1fr)_minmax(0,1fr)]">
+                        <Field label="Masechta"><input type="text" name="masechta" className="field" placeholder="Pesachim" required /></Field>
+                        <Field label="Daf"><input type="number" name="daf" min="2" className="field" placeholder="100" required /></Field>
+                        <Field label="Through daf" hint="Only if it covers more than one"><input type="number" name="daf_end" min="2" className="field" placeholder="102" /></Field>
+                    </div>
+                )}
+                <Field label="Title"><input type="text" name="title" className="field" required /></Field>
+                <div className="grid gap-4 sm:grid-cols-2">
+                    <Field label="Date it was published"><input type="date" name="published_at" defaultValue={today()} className="field" /></Field>
+                    <Field label="Picture" hint="Optional. A photo under 8 MB.">
+                        <input type="file" name="image" accept="image/*" className="field !py-3 file:mr-3 file:px-3 file:py-1 file:border-2 file:border-ink file:rounded-[2px] file:bg-transparent file:text-ink file:font-semibold file:cursor-pointer" />
+                    </Field>
+                </div>
+                <Field label="Summary" hint="One or two sentences. Google shows this under the title."><textarea name="summary" className="field !min-h-[5.5rem]" required /></Field>
+                <Field label="Article text"><textarea name="content" className="field !min-h-[18rem] text-read" required /></Field>
+                <Field label="Tags" hint="Separate with commas, e.g. Shabbos, Kibbud Av"><input type="text" name="tags" className="field" /></Field>
+                <div><button type="submit" disabled={pending} className="btn">{pending ? 'Publishing…' : 'Publish article'}</button></div>
+            </form>
+        </div>
+    )
+}
+
+// Most stories come from the story pipeline; this is for adding one by hand
+function StoryForm() {
+    const [state, action, pending] = useActionState(createStory, {})
+    const form = useRef(null)
+    useEffect(() => { if (state?.success) form.current?.reset() }, [state])
+
+    return (
+        <div className="grid gap-5 max-w-3xl">
+            <Message state={state} />
+            <form ref={form} onSubmit={submitWith(action)} className="index-card p-5 md:p-7 grid gap-5">
+                <p className="note">The story lights up inside its article and gets its own page for Google. Copy the story text exactly from the article so it marks the right spot.</p>
+                <Field label="Link to the article" hint="Open the article on the site and copy the address bar.">
+                    <input type="url" name="article_url" className="field" placeholder="https://dafyomiinsights.com/daf/bava-metzia/59/…" required />
+                </Field>
+                <Field label="Name of the story"><input type="text" name="title" className="field" placeholder="The Oven of Achnai" required /></Field>
+                <Field label="Summary" hint="One or two sentences, shown on Google."><textarea name="summary" maxLength={300} className="field !min-h-[5.5rem]" required /></Field>
+                <Field label="Story text"><textarea name="content" className="field !min-h-[12rem] text-read" required /></Field>
+                <div className="grid gap-4 sm:grid-cols-2">
+                    <Field label="People in the story" hint="Separate with commas"><input type="text" name="people" className="field" placeholder="Rabbi Eliezer, Rabbi Yehoshua" /></Field>
+                    <Field label="Tags" hint="Separate with commas"><input type="text" name="tags" className="field" placeholder="Machlokes, Truth" /></Field>
+                </div>
+                <div><button type="submit" disabled={pending} className="btn">{pending ? 'Publishing…' : 'Publish story'}</button></div>
+            </form>
+        </div>
+    )
+}
+
+function DailyForm() {
+    const [state, action, pending] = useActionState(createDailyDiscussion, {})
+    return (
+        <div className="grid gap-5 max-w-2xl">
+            <Message state={state} />
+            <form onSubmit={submitWith(action)} className="index-card p-5 md:p-7 grid gap-5">
+                <p className="note">Opens a discussion page for one day&apos;s daf.</p>
+                <Field label="Date"><input type="date" name="date" defaultValue={today()} className="field" required /></Field>
+                <div className="grid gap-4 grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
+                    <Field label="Masechta"><input type="text" name="masechta" className="field" placeholder="Bava Basra" required /></Field>
+                    <Field label="Daf"><input type="number" name="daf" className="field" placeholder="22" required /></Field>
+                </div>
+                <Field label="What it's about" hint="Optional"><textarea name="topic_summary" className="field" placeholder="The case of the stolen ox…" /></Field>
+                <div><button type="submit" disabled={pending} className="btn">{pending ? 'Saving…' : "Set today's daf"}</button></div>
+            </form>
         </div>
     )
 }
 
 export default function AdminDashboard() {
-    const [activeTab, setActiveTab] = useState('article') // 'article', 'daily' or 'visitors'
-    const [articleState, articleAction, articlePending] = useActionState(createArticle, {})
-    const [dailyState, dailyAction, dailyPending] = useActionState(createDailyDiscussion, {})
-    const [storyState, storyAction, storyPending] = useActionState(createStory, {})
-    const [standalone, setStandalone] = useState(false) // "Beyond the Daf": an article that isn't on a daf
-    const articleForm = useRef(null)
-    const storyForm = useRef(null)
+    const [tab, setTab] = useState('visitors')
 
+    // Remember the open tab in the address (#activity), so reloading keeps your place
     useEffect(() => {
-        if (articleState?.success) articleForm.current?.reset()
-    }, [articleState])
+        const fromHash = () => {
+            const id = window.location.hash.slice(1)
+            if (TABS.some(t => t.id === id)) setTab(id)
+        }
+        fromHash()
+        window.addEventListener('hashchange', fromHash)
+        return () => window.removeEventListener('hashchange', fromHash)
+    }, [])
 
-    useEffect(() => {
-        if (storyState?.success) storyForm.current?.reset()
-    }, [storyState])
+    const open = (id) => {
+        setTab(id)
+        history.replaceState(null, '', `#${id}`)
+    }
+    const current = TABS.find(t => t.id === tab)
 
     return (
-        <>
-            {/* Tabs */}
-            <div className="flex gap-4 mb-6 border-b border-slate-200 pb-1">
-                <button onClick={() => setActiveTab('article')} className={`pb-2 px-1 font-bold transition ${activeTab === 'article' ? 'text-blue-600 border-b-2 border-blue-600' : 'text-slate-400'}`}>Upload Article</button>
-                <button onClick={() => setActiveTab('story')} className={`pb-2 px-1 font-bold transition ${activeTab === 'story' ? 'text-blue-600 border-b-2 border-blue-600' : 'text-slate-400'}`}>Add Story</button>
-                <button onClick={() => setActiveTab('daily')} className={`pb-2 px-1 font-bold transition ${activeTab === 'daily' ? 'text-blue-600 border-b-2 border-blue-600' : 'text-slate-400'}`}>Set Daily Daf</button>
-                <button onClick={() => setActiveTab('visitors')} className={`pb-2 px-1 font-bold transition ${activeTab === 'visitors' ? 'text-blue-600 border-b-2 border-blue-600' : 'text-slate-400'}`}>Visitors</button>
-                <button onClick={() => setActiveTab('mailing')} className={`pb-2 px-1 font-bold transition ${activeTab === 'mailing' ? 'text-blue-600 border-b-2 border-blue-600' : 'text-slate-400'}`}>Mailing List</button>
-                <form action={logout} className="ml-auto">
-                    <button type="submit" className="pb-2 px-1 text-sm text-slate-400 hover:text-red-600 transition flex items-center gap-1"><LogOut className="w-4 h-4" /> Log out</button>
+        <div className="grid gap-6 md:gap-8">
+            <div className="runhead">
+                <span>Admin · only you can see this page</span>
+                <form action={logout}>
+                    <button type="submit" className="tap gap-1.5 underline hover:text-ink"><LogOut aria-hidden className="w-4 h-4" /> Log out</button>
                 </form>
             </div>
 
-            {/* Article Form */}
-            {activeTab === 'article' && (
-                <>
-                    <Message state={articleState} />
-                    <form ref={articleForm} onSubmit={submitWith(articleAction)} onReset={() => setStandalone(false)} className="space-y-6 bg-white p-8 rounded-xl shadow-sm border border-slate-200">
-                        <div className="bg-blue-50 p-4 rounded-lg border border-blue-100">
-                            <label className="block text-sm font-bold mb-2 text-blue-900 flex items-center gap-2"><ImageIcon className="w-4 h-4" /> Article Image (Optional)</label>
-                            <input type="file" name="image" accept="image/*" className="block w-full text-sm text-slate-500 file:mr-4 file:py-2 file:px-4 file:rounded-full file:border-0 file:text-sm file:font-semibold file:bg-blue-100 file:text-blue-700 hover:file:bg-blue-200 transition" />
-                        </div>
-                        <label className="flex items-center gap-2 text-sm font-medium">
-                            <input type="checkbox" name="standalone" checked={standalone} onChange={e => setStandalone(e.target.checked)} className="w-4 h-4" />
-                            Beyond the Daf (not on a daf): a tribute, interview or other writing
-                        </label>
-                        {!standalone && (
-                            <div className="grid grid-cols-3 gap-4">
-                                <div><label className="block text-sm font-medium mb-1">Masechta</label><input type="text" name="masechta" className="w-full p-2 border rounded-lg" placeholder="e.g. Pesachim" required /></div>
-                                <div><label className="block text-sm font-medium mb-1">Daf</label><input type="number" name="daf" min="2" className="w-full p-2 border rounded-lg" placeholder="e.g. 100" required /></div>
-                                <div><label className="block text-sm font-medium mb-1">Through Daf (Optional)</label><input type="number" name="daf_end" min="2" className="w-full p-2 border rounded-lg" placeholder="e.g. 102" /></div>
-                            </div>
-                        )}
-                        <div><label className="block text-sm font-medium mb-1">Title</label><input type="text" name="title" className="w-full p-2 border rounded-lg" required /></div>
-                        <div><label className="block text-sm font-medium mb-1">Published Date</label><input type="date" name="published_at" defaultValue={today()} className="w-full p-2 border rounded-lg" /></div>
-                        <div><label className="block text-sm font-medium mb-1">Summary</label><textarea name="summary" className="w-full p-2 border rounded-lg h-20" required /></div>
-                        <div><label className="block text-sm font-medium mb-1">Content</label><textarea name="content" className="w-full p-2 border rounded-lg h-64 font-serif" required /></div>
-                        <div><label className="block text-sm font-medium mb-1">Tags</label><input type="text" name="tags" className="w-full p-2 border rounded-lg" /></div>
-                        <button type="submit" disabled={articlePending} className="w-full bg-blue-600 text-white py-3 rounded-lg font-bold hover:bg-blue-700 transition flex items-center justify-center gap-2">{articlePending ? 'Uploading...' : <><Save className="w-4 h-4" /> Publish Article</>}</button>
-                    </form>
-                </>
-            )}
+            <nav aria-label="Admin sections" className="flex flex-wrap gap-x-8 gap-y-3">
+                {GROUPS.map(g => (
+                    <div key={g.label} className="flex flex-wrap items-center gap-2">
+                        <span className="sc w-9">{g.label}</span>
+                        {g.tabs.map(t => (
+                            <button key={t.id} type="button" className="chip" aria-pressed={tab === t.id} onClick={() => open(t.id)}>{t.label}</button>
+                        ))}
+                    </div>
+                ))}
+            </nav>
 
-            {/* Story Form: most stories come from the story pipeline; this is for adding one by hand */}
-            {activeTab === 'story' && (
-                <>
-                    <Message state={storyState} />
-                    <form ref={storyForm} onSubmit={submitWith(storyAction)} className="space-y-6 bg-white p-8 rounded-xl shadow-sm border border-slate-200">
-                        <p className="text-sm text-slate-500">Each story gets its own page so people can find it on Google. Copy the story text exactly from the article so it links to the right spot.</p>
-                        <div><label className="block text-sm font-medium mb-1">Article Link</label><input type="url" name="article_url" className="w-full p-2 border rounded-lg" placeholder="https://dafyomiinsights.com/daf/bava-metzia/59/... or /beyond-the-daf/..." required /></div>
-                        <div><label className="block text-sm font-medium mb-1">Story Name</label><input type="text" name="title" className="w-full p-2 border rounded-lg" placeholder="e.g. The Oven of Achnai" required /></div>
-                        <div><label className="block text-sm font-medium mb-1">Summary (1–2 sentences, shown on Google)</label><textarea name="summary" maxLength={300} className="w-full p-2 border rounded-lg h-20" required /></div>
-                        <div><label className="block text-sm font-medium mb-1">Story Text</label><textarea name="content" className="w-full p-2 border rounded-lg h-48 font-serif" required /></div>
-                        <div className="grid grid-cols-2 gap-4">
-                            <div><label className="block text-sm font-medium mb-1">Sages (comma separated)</label><input type="text" name="people" className="w-full p-2 border rounded-lg" placeholder="e.g. Rabbi Eliezer, Rabbi Yehoshua" /></div>
-                            <div><label className="block text-sm font-medium mb-1">Tags (comma separated)</label><input type="text" name="tags" className="w-full p-2 border rounded-lg" placeholder="e.g. Machlokes, Truth" /></div>
-                        </div>
-                        <button type="submit" disabled={storyPending} className="w-full bg-blue-600 text-white py-3 rounded-lg font-bold hover:bg-blue-700 transition flex items-center justify-center gap-2">{storyPending ? 'Publishing...' : <><BookOpen className="w-4 h-4" /> Publish Story</>}</button>
-                    </form>
-                </>
-            )}
+            <h1 className="text-[clamp(2rem,4.5vw,3rem)] leading-none"><span className="hl">{current.title}</span></h1>
 
-            {/* Daily Daf Form */}
-            {activeTab === 'daily' && (
-                <>
-                    <Message state={dailyState} />
-                    <form onSubmit={submitWith(dailyAction)} className="space-y-6 bg-white p-8 rounded-xl shadow-sm border border-slate-200">
-                        <h3 className="font-bold text-lg border-b pb-2">Update Today&apos;s Learning</h3>
-                        <div><label className="block text-sm font-medium mb-1">Date</label><input type="date" name="date" defaultValue={today()} className="w-full p-2 border rounded-lg" required /></div>
-                        <div className="grid grid-cols-2 gap-4">
-                            <div><label className="block text-sm font-medium mb-1">Masechta</label><input type="text" name="masechta" className="w-full p-2 border rounded-lg" placeholder="e.g. Bava Batra" required /></div>
-                            <div><label className="block text-sm font-medium mb-1">Daf</label><input type="number" name="daf" className="w-full p-2 border rounded-lg" placeholder="e.g. 22" required /></div>
-                        </div>
-                        <div><label className="block text-sm font-medium mb-1">Discussion Topic (Optional)</label><textarea name="topic_summary" className="w-full p-2 border rounded-lg h-24" placeholder="e.g. Discussing the case of the stolen ox..." /></div>
-                        <button type="submit" disabled={dailyPending} className="w-full bg-green-600 text-white py-3 rounded-lg font-bold hover:bg-green-700 transition flex items-center justify-center gap-2">{dailyPending ? 'Updating...' : <><Calendar className="w-4 h-4" /> Set Daily Daf</>}</button>
-                    </form>
-                </>
-            )}
-
-            {activeTab === 'visitors' && <VisitorLog />}
-
-            {activeTab === 'mailing' && <MailingList />}
-        </>
+            {tab === 'visitors' && <Visitors onShowVisitorLog={() => open('activity')} />}
+            {tab === 'activity' && <ActivityLog />}
+            {tab === 'mailing' && <MailingList />}
+            {tab === 'article' && <ArticleForm />}
+            {tab === 'story' && <StoryForm />}
+            {tab === 'daily' && <DailyForm />}
+        </div>
     )
 }

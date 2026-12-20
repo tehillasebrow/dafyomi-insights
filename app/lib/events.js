@@ -5,9 +5,9 @@ import 'server-only'
 import { cookies, headers } from 'next/headers'
 import { getSupabaseAdmin } from '@/app/lib/supabaseAdmin'
 import { isAdmin } from '@/app/lib/adminAuth'
+import { ROBOT_AGENT_RE } from '@/app/lib/robots'
 
 export const VISITOR_COOKIE = 'vid'
-const BOT_RE = /bot|crawl|spider|slurp|preview|facebookexternalhit|headless|lighthouse|pingdom|uptime|curl|wget|python-requests/i
 
 const clip = (value, max) => (value == null || value === '' ? null : String(value).slice(0, max))
 
@@ -18,7 +18,7 @@ function decode(value) {
 
 export async function isBot() {
     const h = await headers()
-    return BOT_RE.test(h.get('user-agent') || '')
+    return ROBOT_AGENT_RE.test(h.get('user-agent') || '')
 }
 
 // Returns the visitor id, creating the cookie if `create` is set
