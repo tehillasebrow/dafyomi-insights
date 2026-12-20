@@ -54,3 +54,12 @@ The task only runs while the computer is on. If it was off at 2am, it runs as so
 - **Story text is never retyped.** Claude only marks the first and last words of each story, and the script cuts the text out of the article. So a story can't contain anything the article doesn't say.
 - **Topics** come from one list, `data/topics.json` (check it with `npm run topics:check`); **sages' names** stay consistent through `data/people-vocabulary.json`.
 - You can also add a single story by hand in **/admin → Add Story**.
+
+## Small photo copies (faster pictures)
+
+`node scripts/photos/small-copies.mjs` makes small copies of every article photo in
+`public/photos/` (480px for lists, 1200px for article pages) and lists them in
+`app/lib/photo-copies.json`. The site shows these instead of the full-size originals in
+Supabase, which are large and sent with "never cache". It needs no passwords: it reads the
+photo list from the live sitemap. A new photo without a copy still shows (from Supabase,
+more slowly) until the script is run again and the result merged in a pull request.
