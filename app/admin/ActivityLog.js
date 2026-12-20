@@ -15,7 +15,7 @@ const KINDS = [
 ]
 
 // The short word at the start of each line. `mark` puts it in yellow: things worth noticing.
-const VERBS = {
+export const VERBS = {
     page_view: ['Read'],
     search: ['Searched'],
     search_click: ['Opened'],
@@ -40,7 +40,7 @@ const quote = (text, max = 140) => {
     return `“${s.length > max ? `${s.slice(0, max)}…` : s}”`
 }
 
-function What({ e }) {
+export function What({ e }) {
     const d = e.details || {}
     switch (e.type) {
         case 'page_view':

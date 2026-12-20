@@ -23,8 +23,8 @@ const GROUPS = [
     {
         label: 'Add',
         tabs: [
-            { id: 'article', label: 'Article', title: 'Publish an article' },
-            { id: 'story', label: 'Story', title: 'Add a Gemara story' },
+            { id: 'article', label: 'Add article', title: 'Publish an article' },
+            { id: 'story', label: 'Add story', title: 'Add a Gemara story' },
             { id: 'daily', label: "Today's daf", title: "Set today's daf" },
         ],
     },
@@ -144,25 +144,25 @@ export default function AdminDashboard() {
 
     return (
         <div className="grid gap-6 md:gap-8">
-            <div className="runhead">
-                <span>Admin · only you can see this page</span>
+            {/* One line of plain links, like the site's own menu: the open one is highlighted */}
+            <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2 border-b border-rule pb-1">
+                <nav aria-label="Admin sections" className="flex flex-wrap items-center -ml-2">
+                    {GROUPS.map((g, i) => (
+                        <div key={g.label} role="group" aria-label={g.label} className="flex flex-wrap items-center">
+                            {i > 0 && <span aria-hidden className="text-rule-hard opacity-40 px-2">|</span>}
+                            {g.tabs.map(t => (
+                                <button key={t.id} type="button" className="nav-a" aria-current={tab === t.id ? 'page' : undefined} onClick={() => open(t.id)}>{t.label}</button>
+                            ))}
+                        </div>
+                    ))}
+                </nav>
                 <form action={logout}>
-                    <button type="submit" className="tap gap-1.5 underline hover:text-ink"><LogOut aria-hidden className="w-4 h-4" /> Log out</button>
+                    <button type="submit" className="tap gap-1.5 text-ink-soft underline hover:text-ink"><LogOut aria-hidden className="w-4 h-4" /> Log out</button>
                 </form>
             </div>
 
-            <nav aria-label="Admin sections" className="flex flex-wrap gap-x-8 gap-y-3">
-                {GROUPS.map(g => (
-                    <div key={g.label} className="flex flex-wrap items-center gap-2">
-                        <span className="sc w-9">{g.label}</span>
-                        {g.tabs.map(t => (
-                            <button key={t.id} type="button" className="chip" aria-pressed={tab === t.id} onClick={() => open(t.id)}>{t.label}</button>
-                        ))}
-                    </div>
-                ))}
-            </nav>
-
-            <h1 className="text-[clamp(2rem,4.5vw,3rem)] leading-none"><span className="hl">{current.title}</span></h1>
+            {/* The Visitors tab has its own front-page masthead */}
+            {tab !== 'visitors' && <h1 className="text-[clamp(2rem,4.5vw,3rem)] leading-none"><span className="hl">{current.title}</span></h1>}
 
             {tab === 'visitors' && <Visitors onShowVisitorLog={() => open('activity')} />}
             {tab === 'activity' && <ActivityLog />}
