@@ -6,7 +6,7 @@ import { isAdmin } from '@/app/lib/adminAuth'
 import { logEvent, isBot } from '@/app/lib/events'
 import { normalizeEmail, deliverSend, countSubscribers, unsubscribeByToken } from '@/app/lib/newsletter'
 
-const NOT_AUTHORIZED = '❌ Not authorized. Please log in again.'
+const NOT_AUTHORIZED = 'Not authorized. Please log in again.'
 const SOURCES = new Set(['popup', 'footer', 'unsubscribe_page'])
 
 // --- Public: sign up ---
@@ -50,7 +50,7 @@ export async function unsubscribe(prevState, formData) {
 export async function approveSend(prevState, formData) {
     if (!(await isAdmin())) return { error: NOT_AUTHORIZED }
     const id = Number(formData.get('id'))
-    if (!Number.isInteger(id)) return { error: '❌ Invalid email' }
+    if (!Number.isInteger(id)) return { error: 'Invalid email' }
 
     const { data, error } = await getSupabaseAdmin()
         .from('newsletter_sends')
@@ -58,23 +58,23 @@ export async function approveSend(prevState, formData) {
         .eq('id', id)
         .eq('status', 'pending')
         .select('id')
-    if (error) return { error: `❌ Error: ${error.message}` }
-    if (!data?.length) return { error: '❌ This email was already approved or skipped.' }
+    if (error) return { error: `${error.message}` }
+    if (!data?.length) return { error: 'This email was already approved or skipped.' }
 
     await logEvent('newsletter_approved', { path: `/admin/newsletter/${id}`, details: { send_id: id } })
     const result = await deliverSend(id)
     revalidatePath(`/admin/newsletter/${id}`)
 
-    if (result.held) return { success: '✅ Approved. It is Shabbos or Yom Tov now, so it will go out automatically afterwards.' }
-    if (result.error) return { error: `❌ Approved, but sending failed: ${result.error}. It will be retried automatically within the hour.` }
+    if (result.held) return { success: 'Approved. It is Shabbos or Yom Tov now, so it will go out automatically afterwards.' }
+    if (result.error) return { error: `Approved, but sending failed: ${result.error}. It will be retried automatically within the hour.` }
     await logEvent('newsletter_sent', { details: { send_id: id, recipients: result.sent } })
-    return { success: `✅ Sent to ${result.sent} subscriber${result.sent === 1 ? '' : 's'}.` }
+    return { success: `Sent to ${result.sent} subscriber${result.sent === 1 ? '' : 's'}.` }
 }
 
 export async function skipSend(prevState, formData) {
     if (!(await isAdmin())) return { error: NOT_AUTHORIZED }
     const id = Number(formData.get('id'))
-    if (!Number.isInteger(id)) return { error: '❌ Invalid email' }
+    if (!Number.isInteger(id)) return { error: 'Invalid email' }
 
     const { data, error } = await getSupabaseAdmin()
         .from('newsletter_sends')
@@ -82,12 +82,12 @@ export async function skipSend(prevState, formData) {
         .eq('id', id)
         .eq('status', 'pending')
         .select('id')
-    if (error) return { error: `❌ Error: ${error.message}` }
-    if (!data?.length) return { error: '❌ This email was already approved or skipped.' }
+    if (error) return { error: `${error.message}` }
+    if (!data?.length) return { error: 'This email was already approved or skipped.' }
 
     await logEvent('newsletter_skipped', { path: `/admin/newsletter/${id}`, details: { send_id: id } })
     revalidatePath(`/admin/newsletter/${id}`)
-    return { success: '✅ Skipped. This article will not be emailed.' }
+    return { success: 'Skipped. This article will not be emailed.' }
 }
 
 export async function getNewsletterOverview() {

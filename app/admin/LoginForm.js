@@ -7,17 +7,15 @@ export default function LoginForm() {
     const [state, formAction, pending] = useActionState(login, { error: null })
 
     return (
-        <form action={formAction} className="space-y-4 bg-white p-8 rounded-xl shadow-sm border border-slate-200">
+        <form action={formAction} className="index-card p-5 md:p-7 grid gap-5">
             {state?.error && (
-                <div className="p-4 rounded-lg text-center font-bold bg-red-50 text-red-600">{state.error}</div>
+                <p role="alert" className="p-3 border-2 border-ink rounded-[4px] bg-paper-sunk text-ui"><b>{state.error}.</b> Check it and try again.</p>
             )}
-            <div>
-                <label className="block text-sm font-bold mb-2">Access Code</label>
-                <input type="password" name="password" autoComplete="current-password" className="w-full p-3 border rounded-lg bg-slate-50" placeholder="Enter secret code" required />
-            </div>
-            <button type="submit" disabled={pending} className="w-full bg-blue-600 text-white py-3 rounded-lg font-bold hover:bg-blue-700 transition">
-                {pending ? 'Checking...' : 'Log In'}
-            </button>
+            <label className="grid gap-1.5">
+                <span className="font-semibold text-ui">Access code</span>
+                <input type="password" name="password" autoComplete="current-password" className="field" required autoFocus />
+            </label>
+            <div><button type="submit" disabled={pending} className="btn">{pending ? 'Checking…' : 'Log in'}</button></div>
         </form>
     )
 }

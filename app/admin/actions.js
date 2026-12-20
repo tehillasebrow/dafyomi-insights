@@ -7,16 +7,17 @@ import { slugify, articlePath } from '@/app/lib/articles'
 import { postingStatus, masechtaFromParam } from '@/app/lib/shas'
 import { logEvent } from '@/app/lib/events'
 import { queueArticleEmail } from '@/app/lib/newsletter'
+import { visitorStats, siteEvents } from '@/app/lib/visitorStats'
 
 const MAX_IMAGE_BYTES = 8 * 1024 * 1024
-const NOT_AUTHORIZED = '❌ Not authorized. Please log in again.'
+const NOT_AUTHORIZED = 'Not authorized. Please log in again.'
 
 // --- Auth ---
 
 export async function login(prevState, formData) {
     if (!checkPassword(formData.get('password'))) {
         await logEvent('admin_login_failed', { path: '/admin' })
-        return { error: '❌ Wrong Access Code' }
+        return { error: 'Wrong Access Code' }
     }
     await createAdminSession()
     await logEvent('admin_login', { path: '/admin' })
@@ -94,16 +95,16 @@ export async function createArticle(prevState, formData) {
     const dafEnd = standalone ? null : optionalInt(formData, 'daf_end')
     const publishedAt = text(formData, 'published_at')
 
-    if (!title) return { error: '❌ Error: Title is required' }
+    if (!title) return { error: 'Title is required' }
     if (!standalone && (!masechta || !Number.isInteger(daf))) {
-        return { error: '❌ Error: Title, Masechta and Daf are required (or tick "Beyond the Daf")' }
+        return { error: 'Title, Masechta and Daf are required (or tick "Beyond the Daf")' }
     }
     if (Number.isNaN(dafEnd) || (dafEnd !== null && dafEnd < daf)) {
-        return { error: '❌ Error: "Through Daf" must be a number ≥ Daf' }
+        return { error: '"Through Daf" must be a number ≥ Daf' }
     }
 
     const image = await uploadImage(supabase, formData.get('image'))
-    if (image.error) return { error: `❌ Image Error: ${image.error}` }
+    if (image.error) return { error: `Image problem: ${image.error}` }
 
     const article = {
         title,
@@ -120,7 +121,7 @@ export async function createArticle(prevState, formData) {
     }
 
     const { data: inserted, error } = await supabase.from('articles').insert([article]).select('id').single()
-    if (error) return { error: `❌ Error: ${error.message}` }
+    if (error) return { error: `${error.message}` }
 
     await logEvent('article_created', {
         path: articlePath(article),
@@ -130,7 +131,7 @@ export async function createArticle(prevState, formData) {
     // Emails a preview to approve before it goes to subscribers (only for articles dated in the last week)
     const email = await queueArticleEmail(inserted.id)
     const emailNote = email.queued ? ' A preview email is on its way to you to approve.' : ''
-    return { error: null, success: `✅ Article Published!${emailNote}`, path: articlePath(article) }
+    return { error: null, success: `Article Published!${emailNote}`, path: articlePath(article) }
 }
 
 // --- Stories ---
@@ -179,13 +180,13 @@ export async function createStory(prevState, formData) {
     const title = text(formData, 'title')
     const summary = text(formData, 'summary')
     const content = text(formData, 'content')
-    if (!title || !summary || !content) return { error: '❌ Error: Title, Summary and Story text are required' }
+    if (!title || !summary || !content) return { error: 'Title, Summary and Story text are required' }
 
     const article = await articleFromUrl(supabase, text(formData, 'article_url'))
-    if (!article) return { error: '❌ Error: Paste the full link to the article this story is from' }
+    if (!article) return { error: 'Paste the full link to the article this story is from' }
 
     const slug = await uniqueStorySlug(supabase, title, article.masechta, article.daf)
-    if (!slug) return { error: '❌ Error: Could not make a unique link for this title' }
+    if (!slug) return { error: 'Could not make a unique link for this title' }
 
     const { count } = await supabase.from('stories').select('id', { count: 'exact', head: true }).eq('article_id', article.id)
     // If the text is copied from the article, remember where, for the article's jump link
@@ -207,12 +208,12 @@ export async function createStory(prevState, formData) {
     }
 
     const { error } = await supabase.from('stories').insert([story])
-    if (error) return { error: `❌ Error: ${error.message}` }
+    if (error) return { error: `${error.message}` }
 
     const path = `/stories/${encodeURIComponent(slug)}`
     await logEvent('story_created', { path, details: { title, slug, article_id: article.id } })
     revalidatePath('/', 'layout')
-    return { error: null, success: '✅ Story Published!', path }
+    return { error: null, success: 'Story Published!', path }
 }
 
 // --- Daily discussions ---
@@ -226,7 +227,7 @@ export async function createDailyDiscussion(prevState, formData) {
     const daf = optionalInt(formData, 'daf')
 
     if (!date || !masechta || !Number.isInteger(daf)) {
-        return { error: '❌ Error: Date, Masechta and Daf are required' }
+        return { error: 'Date, Masechta and Daf are required' }
     }
 
     const { error } = await supabase.from('daily_discussions').insert([{
@@ -235,11 +236,11 @@ export async function createDailyDiscussion(prevState, formData) {
         daf,
         topic_summary: text(formData, 'topic_summary'),
     }])
-    if (error) return { error: `❌ Error: ${error.message}` }
+    if (error) return { error: `${error.message}` }
 
     await logEvent('daily_created', { path: `/daily/${date}`, details: { date, masechta, daf } })
     revalidatePath('/daily', 'layout')
-    return { error: null, success: '✅ Daily Daf Updated!' }
+    return { error: null, success: 'Daily Daf Updated!' }
 }
 
 // --- Comments ---
@@ -285,28 +286,20 @@ export async function deleteComment(kind, id) {
 
 // --- Visitors / audit log ---
 
-export async function getSiteStats(days = 7) {
+export async function getVisitorStats(days = 7, showRobots = false) {
     if (!(await isAdmin())) return { error: NOT_AUTHORIZED }
-    const since = new Date(Date.now() - Math.max(1, Number(days) || 7) * 86400000).toISOString()
-
-    const { data, error } = await getSupabaseAdmin().rpc('site_stats', { since })
-    if (error) return { error: error.message }
-    return { error: null, stats: data }
+    try {
+        return { error: null, stats: await visitorStats(days, { showRobots: Boolean(showRobots) }) }
+    } catch (err) {
+        return { error: `Couldn't load the numbers: ${err.message}` }
+    }
 }
 
-export async function getSiteEvents({ type = '', visitorId = '', limit = 200 } = {}) {
+export async function getSiteEvents({ kind = '', visitorId = '', before = null, showRobots = false } = {}) {
     if (!(await isAdmin())) return { error: NOT_AUTHORIZED }
-
-    let q = getSupabaseAdmin()
-        .from('site_events')
-        .select('*')
-        .order('created_at', { ascending: false })
-        .limit(Math.min(Number(limit) || 200, 1000))
-    if (type === 'audit') q = q.not('type', 'in', '(page_view,search,search_click)')
-    else if (type) q = q.eq('type', type)
-    if (visitorId) q = q.eq('visitor_id', visitorId)
-
-    const { data, error } = await q
-    if (error) return { error: error.message }
-    return { error: null, events: data }
+    try {
+        return { error: null, ...(await siteEvents({ kind, visitorId, before, showRobots: Boolean(showRobots) })) }
+    } catch (err) {
+        return { error: `Couldn't load the log: ${err.message}` }
+    }
 }

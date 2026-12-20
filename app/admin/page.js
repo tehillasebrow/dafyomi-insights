@@ -1,4 +1,3 @@
-import { Lock } from 'lucide-react'
 import { isAdmin } from '@/app/lib/adminAuth'
 import LoginForm from './LoginForm'
 import AdminDashboard from './AdminDashboard'
@@ -14,11 +13,13 @@ export default async function AdminPage() {
     const loggedIn = await isAdmin()
 
     return (
-        <div className="max-w-2xl mx-auto px-4 py-12">
-            <h1 className="text-3xl font-bold mb-8 flex items-center gap-2">
-                <Lock className="w-6 h-6 text-blue-600" /> Admin Portal
-            </h1>
-            {loggedIn ? <AdminDashboard /> : <LoginForm />}
+        <div className="folio py-8 md:py-12">
+            {loggedIn ? <AdminDashboard /> : (
+                <div className="max-w-md grid gap-6">
+                    <h1 className="text-[clamp(2rem,4.5vw,3rem)] leading-none"><span className="hl">Admin</span></h1>
+                    <LoginForm />
+                </div>
+            )}
         </div>
     )
 }
