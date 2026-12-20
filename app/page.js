@@ -90,7 +90,7 @@ export default async function Home() {
                                 <Link href={articlePath(featured)} className="hl">{featured.title}</Link>
                             </h2>
                             <Link href={articlePath(featured)} tabIndex={-1} aria-hidden="true" className="block">
-                                <ArticleThumb article={featured} priority className="aspect-[2/1]" sizes="(min-width: 1024px) 640px, 100vw" />
+                                <ArticleThumb article={featured} priority large className="aspect-[2/1]" sizes="(min-width: 1024px) 640px, 100vw" />
                             </Link>
                             <p className="text-lede text-ink-soft max-w-[54ch]">{articleOpening(featured, 320)}</p>
                             <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
