@@ -1116,6 +1116,10 @@
         {
           "name": "Why Chanukah Is Eight Days",
           "description": "The classic question of why Chanukah lasts eight days when the oil was only miraculously extended for seven."
+        },
+        {
+          "name": "Chanukah Candles Before Mincha on Friday",
+          "description": "How to light Chanukah candles on Friday afternoon when Chanukah begins on Shabbos: burn time, davening Mincha first, and Al HaNissim."
         }
       ]
     },
@@ -1404,6 +1408,10 @@
         {
           "name": "Women Not Working on Rosh Chodesh",
           "description": "The custom of women refraining from certain kinds of work on Rosh Chodesh, its origin, and which activities the custom covers."
+        },
+        {
+          "name": "Length of the Lunar Month",
+          "description": "The Gemara's figure of 29 days, 12 hours and 793 chalakim for the lunar cycle, how closely it matches astronomy, and why Jewish months alternate between 29 and 30 days."
         }
       ]
     },
@@ -1595,6 +1603,10 @@
         {
           "name": "Meaning of Ishei Yisrael in Retzei",
           "description": "Whether \"Ishei Yisrael\" in the Retzei blessing refers to the Temple fire-offerings or to our prayers, and where to pause when saying it."
+        },
+        {
+          "name": "Vesein Tal Umatar Delayed Past Friday Night",
+          "description": "Why Vesein Tal Umatar is postponed to Motzaei Shabbos when the start date falls on Friday night, and what to say if the weekday Amidah is begun."
         }
       ]
     },
@@ -1783,6 +1795,10 @@
         {
           "name": "Time Limit for Eating a Kezayis",
           "description": "The halachic time frame of kedei achilas pras for eating or drinking a minimum amount, and how it applies to dips and drinks."
+        },
+        {
+          "name": "Shehecheyanu at a Pidyon HaBen",
+          "description": "Why Shehecheyanu is said at a pidyon haben but not at a bris milah in Ashkenazi practice, including the explanations of the baby's pain and the mitzvah's rarity."
         }
       ]
     },
@@ -2668,6 +2684,10 @@
         {
           "name": "Pidyon HaBen Without a Kohen",
           "description": "Whether a Yisrael married to a kohen's daughter can accept the redemption money, and what to do when no kohen is available."
+        },
+        {
+          "name": "When to Do a Pidyon HaBen",
+          "description": "How the one-month waiting period before redeeming a firstborn is counted, whether as thirty days or a full lunar cycle, and why it is done by day."
         }
       ]
     },
@@ -4228,6 +4248,10 @@
         {
           "name": "Refusing Payment in Unwanted Coins",
           "description": "Whether someone who is owed money may refuse to be paid in pennies or in worn coins that are not accepted everywhere."
+        },
+        {
+          "name": "Repaying a Loan in Invalidated Currency",
+          "description": "What a borrower owes when the coins he borrowed are later withdrawn by the government, and when he may still repay with them."
         }
       ]
     },
@@ -4588,6 +4612,14 @@
         {
           "name": "What a House Sale Includes",
           "description": "Whether nearby structures and attached rooms are included when a house is sold without details, and how their size affects the answer."
+        },
+        {
+          "name": "Mekach Ta'us",
+          "description": "A sale made under a mistake, such as a defective, spoiled or forbidden item, which the buyer may cancel to get his money back."
+        },
+        {
+          "name": "Refund for Food Already Eaten",
+          "description": "Whether a buyer who finds that food was forbidden or spoiled is repaid even for the part he already ate, and the reasons given for it."
         }
       ]
     },
@@ -6550,6 +6582,10 @@
         {
           "name": "Naaseh Venishma",
           "description": "Why the Jewish people accepted the Torah before hearing its contents, and what that trust in Hashem says about the relationship between them."
+        },
+        {
+          "name": "Seven-Day Week and Creation",
+          "description": "Why the seven-day week, which has no basis in the movements of the sun or moon, is seen as a lasting testimony to the six days of Creation and Shabbos."
         }
       ]
     },
@@ -6983,6 +7019,10 @@
         {
           "name": "Scheduling Surgery Before Shabbos",
           "description": "Planning non-emergency surgery or a tooth extraction early in the week so that recovery will not require breaking Shabbos or spoil its enjoyment."
+        },
+        {
+          "name": "Eating Food That Endangers Health",
+          "description": "Whether eating something harmful to one's health, such as moldy food, is forbidden by Torah law, and how that status affects other rulings."
         }
       ]
     },
