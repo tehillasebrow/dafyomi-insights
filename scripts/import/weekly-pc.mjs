@@ -16,6 +16,7 @@
 //   npm run import:weekly-pc -- --only data/import/jewishhome/articles/<folder>
 //                                            reviews and publishes one staged folder
 import fs from 'node:fs'
+import os from 'node:os'
 import path from 'node:path'
 import { execFileSync } from 'node:child_process'
 import { parseArgs, readClient, ROOT, log } from '../lib/stories.mjs'
@@ -61,29 +62,61 @@ function alert(body) {
     fs.writeFileSync(path.join(ROOT, 'logs', 'weekly-alert.md'), `# ${title}\n\n${body}\n`)
 }
 
-// A new subtopic only gets its page once the site is rebuilt with the new data/topics.json:
-// commit that one file and push it, and Vercel redeploys. (The site owner approved new
-// subtopics going up without asking, 2026-10-13.)
-function shipTopics() {
-    const git = (...a) => execFileSync('git', a, { cwd: ROOT, encoding: 'utf8' })
-    const added = (git('diff', '--', 'data/topics.json').match(/^\+\s*"name"/gm) ?? []).length
-    if (!added) return
-    // Someone is mid-way through changing how topics work: don't ship half of it
-    if (git('status', '--porcelain', '--', 'app/lib/topics.js', 'scripts/topics').trim()) {
-        notes.push('New subtopics were added to data/topics.json but not uploaded, because other topic code has unsaved changes. They go up with the next upload.')
-        return
-    }
+const gitIn = cwd => (...a) => execFileSync('git', a, { cwd, encoding: 'utf8', stdio: ['pipe', 'pipe', 'pipe'] })
+const git = gitIn(ROOT)
+
+// Start from what is on GitHub, so this PC never falls behind the site. Only a fast-forward
+// on main: if this copy is on another branch or has its own commits, leave it and say so.
+function syncWithGitHub() {
     try {
-        git('commit', '-m', 'Weekly import: new subtopics', '--', 'data/topics.json')
-        try { git('push') } catch {
-            git('pull', '--rebase', '--autostash')
-            git('push')
+        if (git('rev-parse', '--abbrev-ref', 'HEAD').trim() !== 'main') {
+            notes.push('This PC\'s copy of the site code is not on the main branch, so it was not updated from GitHub.')
+            return
         }
-        say('new subtopics committed and pushed; the site redeploys')
+        git('fetch', 'origin', 'main')
+        git('merge', '--ff-only', '--autostash', 'origin/main')
     } catch (err) {
-        notes.push(`New subtopics were added to data/topics.json but couldn't be uploaded to GitHub (${err.message.split('\n')[0]}), so their pages won't appear until it's pushed.`)
+        notes.push(`This PC's copy of the site code could not be updated from GitHub (${err.message.split('\n')[0]}). Say "sync the site code with GitHub" in Claude Code.`)
     }
 }
+
+// A new subtopic only gets its page once the site is rebuilt with the new data/topics.json.
+// main is locked (changes go in by pull request, 2026-10-18), so the new subtopics go on a
+// branch of their own, made from GitHub's main in a side folder so this copy is untouched,
+// and a pull request is opened. The owner clicks Merge and Vercel redeploys.
+function shipTopics() {
+    const patch = git('diff', '--', 'data/topics.json')
+    const added = (patch.match(/^\+\s*"name"/gm) ?? []).length
+    if (!added) return
+    const branch = `weekly-subtopics-${new Date().toISOString().slice(0, 10)}`
+    const side = path.join(os.tmpdir(), `dafyomi-${branch}`)
+    try {
+        git('fetch', 'origin', 'main')
+        try { git('worktree', 'remove', '--force', side) } catch {}
+        git('worktree', 'add', '--force', '-B', branch, side, 'origin/main')
+        const sideGit = gitIn(side)
+        execFileSync('git', ['apply', '--3way', '-'], { cwd: side, input: patch, stdio: ['pipe', 'pipe', 'pipe'] })
+        sideGit('commit', '-m', 'Weekly import: new subtopics', '--', 'data/topics.json')
+        sideGit('push', '--force', '-u', 'origin', branch)
+        let url
+        try {
+            url = execFileSync('gh', ['pr', 'view', branch, '--json', 'url', '-q', '.url'], { cwd: side, encoding: 'utf8', stdio: ['pipe', 'pipe', 'pipe'] }).trim()
+        } catch {
+            url = execFileSync('gh', ['pr', 'create', '--base', 'main', '--head', branch,
+                '--title', `Weekly import: ${added} new subtopic${added === 1 ? '' : 's'}`,
+                '--body', 'New subtopics added by the weekly newspaper import. Click **Merge** and their pages appear on the site after the next deploy (a few minutes).\n\nThe articles themselves are already live; this only adds the subtopic pages.'],
+                { cwd: side, encoding: 'utf8', stdio: ['pipe', 'pipe', 'pipe'] }).trim().split('\n').pop()
+        }
+        say(`new subtopics sent to GitHub for approval: ${url}`)
+        notes.push(`${added} new subtopic page${added === 1 ? ' is' : 's are'} waiting for your OK: open ${url} and click the green **Merge** button.`)
+    } catch (err) {
+        notes.push(`New subtopics were added to data/topics.json but couldn't be sent to GitHub (${(err.stderr?.toString() || err.message).trim().split('\n')[0]}), so their pages won't appear yet. Say "send the new subtopics to GitHub" in Claude Code.`)
+    } finally {
+        try { git('worktree', 'remove', '--force', side) } catch {}
+    }
+}
+
+if (!dryRun) syncWithGitHub()
 
 try {
     // Issues already on the site, or already staged here (e.g. held last week), are skipped
@@ -98,6 +131,14 @@ try {
     if (!args.only && !docs.length) throw new Error('Could not read the list of issues on issuu.com/jewishhome (the page may have changed)')
 
     const stagedNow = new Set(args.only ? [path.resolve(ROOT, args.only)] : [])
+    // A run that was cut off (PC shut down, window closed) leaves its columns staged but never
+    // reviewed; the check above skips their issues, so pick them up here
+    if (!args.only) {
+        for (const { dir, article } of listStaged('jewishhome')) {
+            if ((article.review?.status || 'pending') === 'pending') stagedNow.add(dir)
+        }
+        if (stagedNow.size) say(`${stagedNow.size} column(s) left unreviewed by an earlier run`)
+    }
     for (const doc of docs) {
         if (done.has(issueUrl(doc))) continue
         say(`checking ${doc}`)
