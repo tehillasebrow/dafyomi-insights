@@ -80,7 +80,8 @@ export async function publish({ dryRun = false, clean = false, only = null, log 
     // The database keeps article slugs unique across the whole site (articles_slug_key)
     const slugsTaken = new Set(existing.map(a => a.slug))
 
-    const result = { published: [], updated: [], duplicates: [], skipped: 0, failed: [] }
+    // photos: addresses of the pictures uploaded, for their small copies (scripts/photos/small-copies.mjs)
+    const result = { published: [], updated: [], duplicates: [], skipped: 0, failed: [], photos: [] }
     const newIds = [] // newly inserted (not updated) articles from the last week, for the mailing list
     for (const { dir, file, article } of listStaged()) {
         if (only && !only.has(dir)) continue
@@ -167,6 +168,7 @@ export async function publish({ dryRun = false, clean = false, only = null, log 
                 ;({ data, error: upsertErr } = await db.from('articles').upsert(row, { onConflict: 'source_url' }).select('id').single())
             }
             if (upsertErr) throw new Error(upsertErr.message)
+            if (row.image_url) result.photos.push(row.image_url)
 
             // Gemara stories found during review (article.stories), cut from the article text
             if (Array.isArray(article.stories)) {

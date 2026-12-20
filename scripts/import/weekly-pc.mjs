@@ -7,7 +7,9 @@
 //   3. a free-license photo (chosen in step 2) or, failing that, a title card for a column with no photo
 //   4. publishes what Claude approved (the site refreshes and the admin gets the
 //      mailing-list preview email)
-//   5. opens a GitHub issue (which emails the owner) when something needs a person
+//   5. opens one pull request with any new subtopics and the small, fast copies of the
+//      photos just published (the owner clicks Merge)
+//   6. opens a GitHub issue (which emails the owner) when something needs a person
 //
 //   npm run import:weekly-pc                  normal run
 //   npm run import:weekly-pc -- --final       also alert if no new column was found
@@ -80,43 +82,65 @@ function syncWithGitHub() {
     }
 }
 
-// A new subtopic only gets its page once the site is rebuilt with the new data/topics.json.
-// main is locked (changes go in by pull request, 2026-10-18), so the new subtopics go on a
-// branch of their own, made from GitHub's main in a side folder so this copy is untouched,
-// and a pull request is opened. The owner clicks Merge and Vercel redeploys.
-function shipTopics() {
+// Two things only reach the site once it is rebuilt from GitHub: new subtopic pages (from
+// data/topics.json) and the small, fast copies of the photos just published (public/photos,
+// made by scripts/photos/small-copies.mjs; until then the full-size original is shown).
+// main is locked (changes go in by pull request, 2026-10-18), so both go on a branch of
+// their own, made from GitHub's main in a side folder so this copy is untouched, and one
+// pull request is opened. The owner clicks Merge and Vercel redeploys.
+function shipToGitHub(photos) {
     const patch = git('diff', '--', 'data/topics.json')
     const added = (patch.match(/^\+\s*"name"/gm) ?? []).length
-    if (!added) return
-    const branch = `weekly-subtopics-${new Date().toISOString().slice(0, 10)}`
+    if (!added && !photos.length) return
+    const branch = `weekly-import-${new Date().toISOString().slice(0, 10)}`
     const side = path.join(os.tmpdir(), `dafyomi-${branch}`)
+    const what = []
     try {
         git('fetch', 'origin', 'main')
         try { git('worktree', 'remove', '--force', side) } catch {}
         git('worktree', 'add', '--force', '-B', branch, side, 'origin/main')
         const sideGit = gitIn(side)
-        execFileSync('git', ['apply', '--3way', '-'], { cwd: side, input: patch, stdio: ['pipe', 'pipe', 'pipe'] })
-        sideGit('commit', '-m', 'Weekly import: new subtopics', '--', 'data/topics.json')
+        if (added) {
+            execFileSync('git', ['apply', '--3way', '-'], { cwd: side, input: patch, stdio: ['pipe', 'pipe', 'pipe'] })
+            sideGit('add', 'data/topics.json')
+            what.push(`${added} new subtopic${added === 1 ? '' : 's'}`)
+        }
+        // Only once the site uses photo copies (the list exists on GitHub's main)
+        if (photos.length && fs.existsSync(path.join(side, 'app', 'lib', 'photo-copies.json'))) {
+            try {
+                execFileSync(process.execPath, [path.join(ROOT, 'scripts', 'photos', 'small-copies.mjs'), '--into', side, '--add', ...photos], { cwd: ROOT, stdio: 'inherit' })
+                sideGit('add', 'app/lib/photo-copies.json', 'public/photos')
+                if (sideGit('diff', '--cached', '--name-only', '--', 'public/photos').trim()) {
+                    what.push(`fast copies of ${photos.length} new photo${photos.length === 1 ? '' : 's'}`)
+                }
+            } catch (err) {
+                notes.push(`The small, fast copies of this week's photos couldn't be made (${err.message.split('\n')[0]}); the photos still show, just more slowly. Say "make the small photo copies" in Claude Code.`)
+            }
+        }
+        if (!what.length) return
+        sideGit('commit', '-m', `Weekly import: ${what.join(' and ')}`)
         sideGit('push', '--force', '-u', 'origin', branch)
         let url
         try {
             url = execFileSync('gh', ['pr', 'view', branch, '--json', 'url', '-q', '.url'], { cwd: side, encoding: 'utf8', stdio: ['pipe', 'pipe', 'pipe'] }).trim()
         } catch {
             url = execFileSync('gh', ['pr', 'create', '--base', 'main', '--head', branch,
-                '--title', `Weekly import: ${added} new subtopic${added === 1 ? '' : 's'}`,
-                '--body', 'New subtopics added by the weekly newspaper import. Click **Merge** and their pages appear on the site after the next deploy (a few minutes).\n\nThe articles themselves are already live; this only adds the subtopic pages.'],
+                '--title', `Weekly import: ${what.join(' and ')}`,
+                '--body', `Added by the weekly newspaper import: ${what.join(' and ')}. Click **Merge** and they appear on the site after the next deploy (a few minutes).\n\nThe articles themselves are already live. New subtopics get their own pages; new photos switch from the slow full-size original to a small copy that loads fast.`],
                 { cwd: side, encoding: 'utf8', stdio: ['pipe', 'pipe', 'pipe'] }).trim().split('\n').pop()
         }
-        say(`new subtopics sent to GitHub for approval: ${url}`)
-        notes.push(`${added} new subtopic page${added === 1 ? ' is' : 's are'} waiting for your OK: open ${url} and click the green **Merge** button.`)
+        say(`${what.join(' and ')} sent to GitHub for approval: ${url}`)
+        notes.push(`Waiting for your OK (${what.join(' and ')}): open ${url} and click the green **Merge** button.`)
     } catch (err) {
-        notes.push(`New subtopics were added to data/topics.json but couldn't be sent to GitHub (${(err.stderr?.toString() || err.message).trim().split('\n')[0]}), so their pages won't appear yet. Say "send the new subtopics to GitHub" in Claude Code.`)
+        notes.push(`${added ? 'New subtopics were added to data/topics.json' : 'This week\'s photo copies were made'} but couldn't be sent to GitHub (${(err.stderr?.toString() || err.message).trim().split('\n')[0]}), so ${added ? 'their pages won\'t appear yet' : 'the photos load the slower way for now'}. Say "send the weekly import changes to GitHub" in Claude Code.`)
     } finally {
         try { git('worktree', 'remove', '--force', side) } catch {}
     }
 }
 
 if (!dryRun) syncWithGitHub()
+
+const newPhotos = [] // photos published this run, for their small copies
 
 try {
     // Issues already on the site, or already staged here (e.g. held last week), are skipped
@@ -174,13 +198,12 @@ try {
             ...commands.flatMap(c => [`Bash(${c})`, `PowerShell(${c})`]),
         ])
 
-        if (!dryRun) shipTopics()
-
         // A title card for anything without a usable photo (never replaces a real one)
         execFileSync(process.execPath, ['--disable-warning=MODULE_TYPELESS_PACKAGE_JSON', 'scripts/import/title-cards.mjs', '--write'], { cwd: ROOT, stdio: 'inherit' })
 
         // Publish what Claude approved; list what it held back
         const result = await publish({ dryRun, only: stagedNow })
+        newPhotos.push(...result.photos)
         for (const t of result.published) say(`${dryRun ? 'would publish' : 'published'}: ${t}`)
         for (const f of result.failed) problems.push(`Publishing **${f.title}** failed: ${f.error}`)
         for (const d of result.duplicates) notes.push(`**${d.title}** is already on the site (added by hand), so it was not added again.`)
@@ -198,6 +221,10 @@ try {
 } catch (err) {
     problems.push(`The weekly import stopped with an error: ${err.message}`)
 }
+
+// New subtopics (from Claude's review) and photo copies go to GitHub as one pull request,
+// even if publishing stopped partway
+if (!dryRun) shipToGitHub(newPhotos)
 
 writeReviewCsv()
 if (problems.length || notes.length) {

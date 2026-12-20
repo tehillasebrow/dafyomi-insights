@@ -63,3 +63,5 @@ The task only runs while the computer is on. If it was off at 2am, it runs as so
 Supabase, which are large and sent with "never cache". It needs no passwords: it reads the
 photo list from the live sitemap. A new photo without a copy still shows (from Supabase,
 more slowly) until the script is run again and the result merged in a pull request.
+The weekly import on the PC (`scripts/import/weekly-pc.mjs`) does this by itself for the
+photos it publishes: it puts their copies in the same pull request as any new subtopics.

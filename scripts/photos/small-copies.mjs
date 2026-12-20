@@ -17,18 +17,26 @@
 // Needs no passwords: the photo list comes from the live site's sitemap.
 // Run:  node scripts/photos/small-copies.mjs        (only photos without copies yet)
 //       node scripts/photos/small-copies.mjs --all  (remake every copy)
+//       node scripts/photos/small-copies.mjs --add <photo address> ...
+//            copies just these photos and keeps everything else as it is (the weekly
+//            import uses this for the photos it just published)
+//       --into <folder>  writes into another copy of the project (the weekly import's
+//                        side folder for its pull request)
 import crypto from 'node:crypto'
 import fs from 'node:fs'
 import path from 'node:path'
 import sharp from 'sharp'
 
-const ROOT = path.resolve(import.meta.dirname, '..', '..')
+const argv = process.argv.slice(2)
+const option = name => (i => (i >= 0 ? argv[i + 1] : null))(argv.indexOf(name))
+const ROOT = path.resolve(option('--into') || path.join(import.meta.dirname, '..', '..'))
 const SITE = 'https://dafyomiinsights.com'
 const OUT = path.join(ROOT, 'public', 'photos')
 const MANIFEST = path.join(ROOT, 'app', 'lib', 'photo-copies.json')
 const SIZES = { s: { width: 480, quality: 72 }, l: { width: 1200, quality: 78 } }
 const SUPABASE_PHOTO = /https:\/\/[a-z0-9-]+\.supabase\.co\/storage\/v1\/object\/public\/[^"'\s\\]+/
-const all = process.argv.includes('--all')
+const all = argv.includes('--all')
+const added = argv.includes('--add') ? argv.slice(argv.indexOf('--add') + 1).filter(a => SUPABASE_PHOTO.test(a)) : null
 
 const manifest = !all && fs.existsSync(MANIFEST) ? JSON.parse(fs.readFileSync(MANIFEST, 'utf8')) : {}
 
@@ -48,15 +56,18 @@ async function inBatches(items, n, fn) {
 }
 
 // Every article page in the sitemap, and the photo its page shares (og:image)
-const sitemap = await text(`${SITE}/sitemap.xml`)
-const pages = [...sitemap.matchAll(/<loc>([^<]+)<\/loc>/g)].map(m => m[1])
-    .filter(u => /\/daf\/[^/]+\/[^/]+\/[^/]+$|\/beyond-the-daf\/[^/]+$/.test(u))
-console.log(`${pages.length} article pages`)
-const photos = new Set((await inBatches(pages, 8, async page => {
-    const html = await text(page).catch(e => (console.warn(`  skipped ${e.message}`), ''))
-    const meta = html.match(/<meta property="og:image" content="([^"]+)"/)
-    return meta && SUPABASE_PHOTO.test(meta[1]) ? meta[1].replaceAll('&amp;', '&') : null
-})).filter(Boolean))
+async function sitePhotos() {
+    const sitemap = await text(`${SITE}/sitemap.xml`)
+    const pages = [...sitemap.matchAll(/<loc>([^<]+)<\/loc>/g)].map(m => m[1])
+        .filter(u => /\/daf\/[^/]+\/[^/]+\/[^/]+$|\/beyond-the-daf\/[^/]+$/.test(u))
+    console.log(`${pages.length} article pages`)
+    return new Set((await inBatches(pages, 8, async page => {
+        const html = await text(page).catch(e => (console.warn(`  skipped ${e.message}`), ''))
+        const meta = html.match(/<meta property="og:image" content="([^"]+)"/)
+        return meta && SUPABASE_PHOTO.test(meta[1]) ? meta[1].replaceAll('&amp;', '&') : null
+    })).filter(Boolean))
+}
+const photos = added ? new Set(added) : await sitePhotos()
 console.log(`${photos.size} photos, ${Object.keys(manifest).length} already have copies`)
 
 for (const dir of Object.keys(SIZES)) fs.mkdirSync(path.join(OUT, dir), { recursive: true })
@@ -78,15 +89,17 @@ await inBatches([...photos].filter(u => !manifest[u]), 6, async url => {
     }
 })
 
-// Drop copies no article uses any more
-const used = new Set()
-for (const [url, name] of Object.entries(manifest)) {
-    if (photos.has(url)) used.add(name)
-    else delete manifest[url]
-}
-for (const dir of Object.keys(SIZES)) {
-    for (const file of fs.readdirSync(path.join(OUT, dir))) {
-        if (!used.has(file.replace(/\.webp$/, ''))) fs.rmSync(path.join(OUT, dir, file))
+// Drop copies no article uses any more (only on a full run, which knows every photo)
+if (!added) {
+    const used = new Set()
+    for (const [url, name] of Object.entries(manifest)) {
+        if (photos.has(url)) used.add(name)
+        else delete manifest[url]
+    }
+    for (const dir of Object.keys(SIZES)) {
+        for (const file of fs.readdirSync(path.join(OUT, dir))) {
+            if (!used.has(file.replace(/\.webp$/, ''))) fs.rmSync(path.join(OUT, dir, file))
+        }
     }
 }
 
