@@ -1120,6 +1120,10 @@
         {
           "name": "Chanukah Candles Before Mincha on Friday",
           "description": "How to light Chanukah candles on Friday afternoon when Chanukah begins on Shabbos: burn time, davening Mincha first, and Al HaNissim."
+        },
+        {
+          "name": "Origin of Chanukah Gelt",
+          "description": "Where the custom of giving children money and gifts on Chanukah comes from, and whether it has Jewish roots or imitates non-Jewish practice."
         }
       ]
     },
@@ -5780,6 +5784,18 @@
         {
           "name": "Offspring of a Redeemed Blemished Korban",
           "description": "The case of an animal whose leftover holiness is too slight to be redeemed, leaving it forbidden for both sacred and ordinary use."
+        },
+        {
+          "name": "Pledging Your Weight in Gold",
+          "description": "Whether someone who vows his weight in gold to the Beis HaMikdash pays by what he weighed when vowing or when paying, and the views on it."
+        },
+        {
+          "name": "Pledging Your Own Value to Hekdesh",
+          "description": "How a vow to give one's own worth to the Beis HaMikdash is assessed, and why that value is set at the time of payment."
+        },
+        {
+          "name": "Consecrating All Your Possessions",
+          "description": "The rule that one may not consecrate everything one owns, whether such a gift takes effect, and the exception for encouraging a son's Torah study."
         }
       ]
     },
@@ -6136,6 +6152,10 @@
         {
           "name": "Suspecting the Innocent",
           "description": "The Gemara's warning that one who wrongly suspects an innocent person is punished, and who counts as innocent when a person is guilty of other things."
+        },
+        {
+          "name": "Judging Others Favorably",
+          "description": "The duty to give others the benefit of the doubt when their actions look wrong, and the reward promised to those who do so."
         }
       ]
     },
@@ -6490,6 +6510,10 @@
         {
           "name": "Responsibility to Protest Wrongdoing",
           "description": "The principle that someone able to protest another's sin and fails to do so is held partly responsible for it."
+        },
+        {
+          "name": "Rebuke That Causes Embarrassment",
+          "description": "The limit on the mitzvah of rebuke when correcting someone would shame him, learned from the end of the verse that commands rebuke."
         }
       ]
     },
